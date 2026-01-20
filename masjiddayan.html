@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>جامع ضيان الجهاور | مواقيت الصلاة</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --bg:#0f2e2e;
+  --text:#f6f0d8;
+  --gold:#c9a64d;
+}
+body{
+  margin:0;
+  font-family:'Cairo',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+}
+.screen{
+  text-align:center;
+  padding:30px;
+}
+h1{font-size:52px;margin:0}
+h2{font-size:26px;margin:8px 0 25px;color:var(--gold)}
+#clock{
+  font-size:70px;
+  margin:25px 0;
+}
+.table{
+  max-width:1100px;
+  margin:auto;
+}
+.row{
+  display:grid;
+  grid-template-columns:2fr 1fr 1fr;
+  font-size:38px;
+  padding:18px;
+  border-bottom:1px solid rgba(255,255,255,.15);
+}
+.row.active{
+  background:rgba(201,166,77,.25);
+  border-radius:14px;
+}
+.controls{
+  margin-top:35px;
+  font-size:18px;
+}
+button{
+  padding:10px 18px;
+  font-family:'Cairo';
+  background:var(--gold);
+  border:none;
+  border-radius:8px;
+  cursor:pointer;
+}
+.admin{
+  display:none;
+  background:#ffffff;
+  color:#000;
+  padding:20px;
+  margin-top:20px;
+  border-radius:12px;
+}
+.admin input{
+  width:60px;
+}
+.night{
+  --bg:#000;
+  --text:#f5f5f5;
+}
+</style>
+</head>
+
+<body>
+<div class="screen">
+
+<h1>جامع ضيان الجهاور</h1>
+<h2>ولاية السويق – سلطنة عمان</h2>
+
+<div id="clock"></div>
+
+<div class="table" id="prayers"></div>
+
+<div class="controls">
+<button onclick="toggleNight()">🌙 الوضع الليلي</button>
+<button onclick="toggleAdmin()">⚙ لوحة التحكم</button>
+</div>
+
+<div class="admin" id="admin">
+<h3>إعدادات الإقامة (بالدقائق)</h3>
+الفجر <input id="fajr"><br><br>
+الظهر <input id="dhuhr"><br><br>
+العصر <input id="asr"><br><br>
+المغرب <input id="maghrib"><br><br>
+العشاء <input id="isha"><br><br>
+<button onclick="saveIqama()">حفظ</button>
+</div>
+
+</div>
+
+<script>
+// ========= الإعدادات =========
+const city = "As Suwaiq";
+const country = "Oman";
+const method = 8;
+
+// افتراضي
+let iqama = JSON.parse(localStorage.getItem("iqama")) || {
+  fajr:25, dhuhr:25, asr:25, maghrib:10, isha:25
+};
+
+// ========= الساعة =========
+setInterval(()=>{
+  clock.innerText = new Date().toLocaleTimeString('ar-OM');
+},1000);
+
+// ========= جلب المواقيت =========
+async function loadTimes(){
+ const r = await fetch(
+ `https://api.aladhan.com/v1/timingsByCity?city=${city}&country=${country}&method=${method}`
+ );
+ const d = await r.json();
+ render(d.data.timings);
+}
+loadTimes();
+
+// ========= حساب الإقامة =========
+function addMin(t,m){
+ let d=new Date();
+ let [h,mi]=t.split(":");
+ d.setHours(h,mi);
+ d.setMinutes(d.getMinutes()+m);
+ return d.toTimeString().slice(0,5);
+}
+
+// ========= عرض =========
+function render(t){
+ const list=[
+ ["الفجر","Fajr","fajr"],
+ ["الظهر","Dhuhr","dhuhr"],
+ ["العصر","Asr","asr"],
+ ["المغرب","Maghrib","maghrib"],
+ ["العشاء","Isha","isha"]
+ ];
+ prayers.innerHTML="";
+ const now=new Date().getHours()*60+new Date().getMinutes();
+
+ list.forEach(p=>{
+   let [h,m]=t[p[1]].split(":").map(Number);
+   let mins=h*60+m;
+   let active= now>=mins && now<=mins+iqama[p[2]];
+   prayers.innerHTML+=`
+   <div class="row ${active?'active':''}">
+     <div>${p[0]}</div>
+     <div>${t[p[1]]}</div>
+     <div>${addMin(t[p[1]],iqama[p[2]])}</div>
+   </div>`;
+ });
+}
+
+// ========= لوحة التحكم =========
+function toggleAdmin(){
+ admin.style.display = admin.style.display==="block"?"none":"block";
+ fajr.value=iqama.fajr;
+ dhuhr.value=iqama.dhuhr;
+ asr.value=iqama.asr;
+ maghrib.value=iqama.maghrib;
+ isha.value=iqama.isha;
+}
+function saveIqama(){
+ iqama={
+   fajr:+fajr.value,
+   dhuhr:+dhuhr.value,
+   asr:+asr.value,
+   maghrib:+maghrib.value,
+   isha:+isha.value
+ };
+ localStorage.setItem("iqama",JSON.stringify(iqama));
+ alert("تم الحفظ");
+ loadTimes();
+}
+
+// ========= الوضع الليلي =========
+function toggleNight(){
+ document.body.classList.toggle("night");
+}
+</script>
+
+</body>
+</html>
